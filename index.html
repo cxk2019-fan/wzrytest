@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>王者荣耀英雄测试 - 找到最适合你的英雄</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <!-- GSAP 动画库 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0f172a',
+            secondary: '#f59e0b',
+            accent1: '#ef4444',
+            accent2: '#10b981',
+            text: '#f8fafc',
+            textLight: '#94a3b8',
+            darkBlue: '#0f172a',
+            lightBlue: '#1e293b',
+            gold: '#f59e0b',
+            red: '#ef4444',
+            green: '#10b981'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'float': 'float 6s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      }
+      .text-shadow-lg {
+        text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+      }
+      .bg-gradient-primary {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      }
+      .bg-gradient-gold {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      }
+      .bg-gradient-red {
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      }
+      .bg-gradient-green {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      }
+      .ripple {
+        position: absolute;
+        border-radius: 50%;
+        transform: scale(0);
+        animation: ripple 0.6s linear;
+        background-color: rgba(255, 255, 255, 0.2);
+      }
+      @keyframes ripple {
+        to {
+          transform: scale(4);
+          opacity: 0;
+        }
+      }
+      .option-card {
+        transition: all 0.3s ease;
+      }
+      .option-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      }
+      .hero-card {
+        transition: all 0.3s ease;
+      }
+      .hero-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      }
+      .floating-word {
+        position: absolute;
+        font-size: 14px;
+        opacity: 0.3;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+    }
+  </style>
+</head>
+<body class="bg-primary text-text min-h-screen overflow-x-hidden">
+  <!-- 浮动词汇背景 -->
+  <div id="floating-words-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+  
+  <!-- 主容器 -->
+  <div class="container mx-auto px-4 py-8 max-w-4xl relative z-10">
+    <!-- 欢迎页 -->
+    <section id="welcome-section" class="min-h-[80vh] flex flex-col justify-center items-center text-center">
+      <h1 class="text-4xl md:text-6xl font-bold mb-6 text-shadow-lg">
+        <span class="text-secondary">王者荣耀</span> 英雄测试
+      </h1>
+      <p class="text-xl md:text-2xl mb-8 text-textLight max-w-2xl">
+        通过回答一系列游戏场景问题，找到最适合你游戏风格的英雄角色
+      </p>
+      <button id="start-test-btn" class="relative bg-gradient-gold text-primary font-bold py-4 px-10 rounded-full text-lg md:text-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
+        开始测试
+        <span class="absolute inset-0 bg-white opacity-0 hover:opacity-10 transition-opacity duration-300"></span>
+      </button>
+      <p class="mt-6 text-sm text-textLight">
+        基于你的游戏风格、操作偏好和团队定位进行匹配
+      </p>
+    </section>
+    
+    <!-- 测试页 -->
+    <section id="test-section" class="hidden">
+      <!-- 进度条 -->
+      <div class="w-full bg-lightBlue rounded-full h-2.5 mb-8">
+        <div id="progress-value" class="bg-gradient-gold h-2.5 rounded-full transition-all duration-500" style="width: 10%"></div>
+      </div>
+      
+      <!-- 场景卡片 -->
+      <div id="scene-card" class="bg-lightBlue rounded-2xl p-6 md:p-8 shadow-xl mb-8">
+        <div class="flex justify-between items-center mb-6">
+          <span id="scene-number" class="text-secondary font-bold">场景 1/10</span>
+          <button id="back-btn" class="text-textLight hover:text-secondary transition-colors hidden">
+            <i class="fa fa-arrow-left mr-1"></i> 返回
+          </button>
+        </div>
+        
+        <h2 id="scene-title" class="text-2xl md:text-3xl font-bold mb-4 text-shadow">场景标题</h2>
+        <p id="scene-description" class="text-textLight mb-8 text-lg">场景描述文本将在这里显示，描述一个游戏中的情境，你需要选择最符合你风格的应对方式。</p>
+        
+        <!-- 选项容器 -->
+        <div id="options-container" class="space-y-4">
+          <!-- 选项将通过JavaScript动态生成 -->
+        </div>
+      </div>
+      
+      <!-- 导航按钮 -->
+      <div class="flex justify-end">
+        <button id="next-btn" class="relative bg-gradient-gold text-primary font-bold py-3 px-8 rounded-full text-lg shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden hidden">
+          下一题
+          <span class="absolute inset-0 bg-white opacity-0 hover:opacity-10 transition-opacity duration-300"></span>
+        </button>
+      </div>
+    </section>
+    
+    <!-- 结果页 -->
+    <section id="result-section" class="hidden">
+      <!-- 主要匹配结果 -->
+      <div id="main-result" class="bg-lightBlue rounded-2xl p-6 md:p-8 shadow-xl mb-8">
+        <div class="flex flex-col md:flex-row items-center md:items-start">
+          <div class="w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden border-4 border-secondary mb-6 md:mb-0 md:mr-8">
+            <img id="hero-image" alt="匹配英雄" class="w-full h-full object-cover">
+          </div>
+          
+          <div class="flex-1 text-center md:text-left">
+            <div class="flex flex-col md:flex-row md:items-center justify-center md:justify-start">
+              <h2 id="hero-name" class="text-3xl md:text-4xl font-bold mb-2 text-shadow">英雄名称</h2>
+              <div class="ml-0 md:ml-4 bg-secondary bg-opacity-20 text-secondary rounded-full px-4 py-1 text-sm border border-secondary/30 inline-block">
+                <span id="match-percentage">95%</span> 匹配度
+              </div>
+            </div>
+            
+            <p id="hero-type" class="text-xl text-textLight mb-4">英雄类型 · 位置</p>
+            
+            <div class="flex flex-wrap justify-center md:justify-start gap-2 mb-6">
+              <!-- 特质标签将通过JavaScript动态生成 -->
+            </div>
+            
+            <p id="hero-description" class="text-textLight mb-6">英雄描述将在这里显示，介绍这位英雄的特点和玩法。</p>
+            
+            <div class="flex flex-col sm:flex-row justify-center md:justify-start gap-4">
+              <button id="share-btn" class="relative bg-gradient-green text-white font-bold py-3 px-6 rounded-full text-lg shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
+                <i class="fa fa-share-alt mr-2"></i> 分享结果
+                <span class="absolute inset-0 bg-white opacity-0 hover:opacity-10 transition-opacity duration-300"></span>
+              </button>
+              <button id="retake-test-btn" class="relative bg-lightBlue text-text font-bold py-3 px-6 rounded-full text-lg shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-textLight/30">
+                <i class="fa fa-refresh mr-2"></i> 重新测试
+                <span class="absolute inset-0 bg-white opacity-0 hover:opacity-10 transition-opacity duration-300"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 游戏风格分析 -->
+      <div class="bg-lightBlue rounded-2xl p-6 md:p-8 shadow-xl mb-8">
+        <h3 class="text-2xl font-bold mb-6 text-shadow">游戏风格分析</h3>
+        
+        <div class="flex flex-col lg:flex-row gap-8">
+          <!-- 雷达图 -->
+          <div class="w-full lg:w-1/2 h-80">
+            <canvas id="style-chart"></canvas>
+          </div>
+          
+          <!-- 分析文本 -->
+          <div class="w-full lg:w-1/2">
+            <div id="style-analysis" class="text-textLight">
+              <!-- 分析文本将通过JavaScript动态生成 -->
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 其他匹配结果 -->
+      <div class="bg-lightBlue rounded-2xl p-6 md:p-8 shadow-xl">
+        <h3 class="text-2xl font-bold mb-6 text-shadow">其他适合你的英雄</h3>
+        
+        <div id="other-matches" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- 其他匹配结果将通过JavaScript动态生成 -->
+        </div>
+      </div>
+    </section>
+  </div>
+  
+  <!-- 分享模态框 -->
+  <div id="share-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-lightBlue rounded-2xl p-6 md:p-8 shadow-2xl max-w-md w-full mx-4 relative">
+      <button id="close-share-modal" class="absolute top-4 right-4 text-textLight hover:text-secondary transition-colors">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+      
+      <h3 class="text-2xl font-bold mb-4 text-center text-shadow">分享你的测试结果</h3>
+      
+      <p class="mb-4 text-textLight">我在"王者荣耀英雄测试"中匹配到了<span id="share-hero-name" class="font-bold text-secondary"></span>！快来试试你最适合哪个英雄？</p>
+      
+      <div class="flex justify-center gap-4 mb-6">
+        <button class="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center hover:bg-opacity-90 transition-all">
+          <i class="fa fa-facebook"></i>
+        </button>
+        <button class="w-10 h-10 rounded-full bg-[#1DA1F2] text-white flex items-center justify-center hover:bg-opacity-90 transition-all">
+          <i class="fa fa-twitter"></i>
+        </button>
+        <button class="w-10 h-10 rounded-full bg-[#E4405F] text-white flex items-center justify-center hover:bg-opacity-90 transition-all">
+          <i class="fa fa-instagram"></i>
+        </button>
+        <button class="w-10 h-10 rounded-full bg-[#25D366] text-white flex items-center justify-center hover:bg-opacity-90 transition-all">
+          <i class="fa fa-whatsapp"></i>
+        </button>
+      </div>
+      
+      <div class="relative">
+        <input type="text" id="share-link" class="w-full px-4 py-3 rounded-lg border border-secondary/30 bg-primary/20 text-white focus:outline-none focus:ring-2 focus:ring-secondary" readonly>
+        <button id="copy-link-btn" class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-secondary text-primary px-3 py-1 rounded-md hover:bg-opacity-90 transition-all">
+          复制
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // 场景数据 - 10轮测试
+    const scenes = {
+      "start": {
+        number: 1,
+        title: "初次踏入王者峡谷",
+        description: "你刚刚进入游戏，需要选择一个英雄开始你的王者之旅。你会选择什么样的英雄作为你的第一个角色？",
+        options: [
+          {
+            id: "a",
+            text: "选择操作简单但威力强大的英雄，快速体验游戏乐趣",
+            nextScene: "scene2",
+            traits: {
+              mechanicalSkill: 2,
+              adaptability: 5,
+              earlyGame: 7,
+              patience: 4
+            }
+          },
+          {
+            id: "b",
+            text: "选择技能丰富、操作复杂的英雄，挑战自己的技术",
+            nextScene: "scene2",
+            traits: {
+              mechanicalSkill: 8,
+              skillExpression: 7,
+              individualPerformance: 6,
+              riskTaking: 5
+            }
+          },
+          {
+            id: "c",
+            text: "选择能够帮助队友的辅助型英雄，享受团队合作",
+            nextScene: "scene2",
+            traits: {
+              teamwork: 8,
+              selflessness: 7,
+              utility: 6,
+              communication: 5
+            }
+          },
+          {
+            id: "d",
+            text: "选择能够带领团队走向胜利的领袖型英雄",
+            nextScene: "scene2",
+            traits: {
+              leadership: 7,
+              decisionMaking: 6,
+              mapAwareness: 5,
+              objectiveThinking: 6
+            }
+          }
+        ]
+      },
+      "scene2": {
+        number: 2,
+        title: "对线期的策略",
+        description: "游戏进入对线期，你需要在自己的路线上建立优势。你更倾向于哪种对线策略？",
+        options: [
+          {
+            id: "a",
+            text: "积极进攻，不断压制对手，寻找击杀机会",
+            nextScene: "scene3",
+            traits: {
+              aggression: 8,
+              riskTaking: 6,
+              mechanicalSkill: 5,
+              laneDominance: 7
+            }
+          },
+          {
+            id: "b",
+            text: "稳健发育，补好每一个兵，等待装备成型",
+            nextScene: "scene3",
+            traits: {
+              patience: 7,
+              farmingEfficiency: 8,
+              lateGame: 6,
+              positioning: 5
+            }
+          },
+          {
+            id: "c",
+            text: "频繁游走支援，帮助队友建立优势",
+            nextScene: "scene3",
+            traits: {
+              mapAwareness: 7,
+              teamwork: 6,
+              communication: 5,
+              roamingEfficiency: 8
+            }
+          },
+          {
+            id: "d",
+            text: "控制视野，防止被gank，同时寻找敌方失误",
+            nextScene: "scene3",
+            traits: {
+              visionControl: 8,
+              mapAwareness: 6,
+              patience: 5,
+              defensivePlay: 7
+            }
+          }
+        ]
+      },
+      "scene3": {
+        number: 3,
+        title: "遭遇敌方gank",
+        description: "当你正在对线时，敌方打野突然出现想要gank你。你会如何应对？",
+        options: [
+          {
+            id: "a",
+            text: "果断反击，尝试反杀敌方打野",
+            nextScene: "scene4",
+            traits: {
+              aggression: 7,
+              riskTaking: 8,
+              mechanicalSkill: 6,
+              duelAbility: 7
+            }
+          },
+          {
+            id: "b",
+            text: "利用位移技能迅速逃跑",
+            nextScene: "scene4",
+            traits: {
+              positioning: 6,
+              escapeAbility: 8,
+              situationalAwareness: 7,
+              patience: 5
+            }
+          },
+          {
+            id: "c",
+            text: "呼叫队友支援，反包围敌人",
+            nextScene: "scene4",
+            traits: {
+              teamwork: 7,
+              communication: 8,
+              mapAwareness: 6,
+              strategicThinking: 5
+            }
+          },
+          {
+            id: "d",
+            text: "交出闪现等关键技能保命",
+            nextScene: "scene4",
+            traits: {
+              survivalPriority: 8,
+              decisionMaking: 7,
+              riskManagement: 6,
+              patience: 5
+            }
+          }
+        ]
+      },
+      "scene4": {
+        number: 4,
+        title: "团战的抉择",
+        description: "游戏进入中期，双方准备在中路展开团战。作为团队的一员，你会选择什么样的团战定位？",
+        options: [
+          {
+            id: "a",
+            text: "冲锋在前，开团控制敌方核心输出",
+            nextScene: "scene5",
+            traits: {
+              initiation: 8,
+              crowdControl: 7,
+              tankiness: 6,
+              teamfightImpact: 7
+            }
+          },
+          {
+            id: "b",
+            text: "寻找机会，绕后切敌方后排",
+            nextScene: "scene5",
+            traits: {
+              mechanicalSkill: 7,
+              burstDamage: 8,
+              positioning: 6,
+              assassination: 7
+            }
+          },
+          {
+            id: "c",
+            text: "保护队友，确保核心输出的安全",
+            nextScene: "scene5",
+            traits: {
+              protection: 8,
+              teamwork: 7,
+              situationalAwareness: 6,
+              selflessness: 7
+            }
+          },
+          {
+            id: "d",
+            text: "在安全位置提供持续输出",
+            nextScene: "scene5",
+            traits: {
+              positioning: 8,
+              sustainDamage: 7,
+              focus: 6,
+              targetPriority: 7
+            }
+          }
+        ]
+      },
+      "scene5": {
+        number: 5,
+        title: "劣势局的应对",
+        description: "游戏进入后期，但你的队伍处于劣势。你会采取什么样的策略来扭转战局？",
+        options: [
+          {
+            id: "a",
+            text: "集中推塔，快速结束游戏",
+            nextScene: "scene6",
+            traits: {
+              objectiveControl: 8,
+              decisionMaking: 7,
+              mapPressure: 6,
+              riskTaking: 7
+            }
+          },
+          {
+            id: "b",
+            text: "防守反击，等待敌方失误",
+            nextScene: "scene6",
+            traits: {
+              patience: 8,
+              defensivePlay: 7,
+              teamfightDiscipline: 6,
+              riskManagement: 7
+            }
+          },
+          {
+            id: "c",
+            text: "分带牵制，分散敌方注意力",
+            nextScene: "scene6",
+            traits: {
+              splitPushing: 8,
+              mapAwareness: 7,
+              survivalAbility: 6,
+              strategicThinking: 7
+            }
+          },
+          {
+            id: "d",
+            text: "打龙抢资源，寻找翻盘机会",
+            nextScene: "scene6",
+            traits: {
+              objectiveControl: 7,
+              teamfightExecution: 6,
+              riskTaking: 8,
+              mapAwareness: 7
+            }
+          }
+        ]
+      },
+      "scene6": {
+        number: 6,
+        title: "装备选择的偏好",
+        description: "在购买装备时，你更倾向于哪种装备路线？",
+        options: [
+          {
+            id: "a",
+            text: "优先输出装，追求高额伤害",
+            nextScene: "scene7",
+            traits: {
+              damagePriority: 8,
+              aggression: 7,
+              riskTaking: 6,
+              carryPotential: 7
+            }
+          },
+          {
+            id: "b",
+            text: "均衡出装，兼顾输出和生存",
+            nextScene: "scene7",
+            traits: {
+              adaptability: 8,
+              balance: 7,
+              situationalAwareness: 6,
+              consistency: 7
+            }
+          },
+          {
+            id: "c",
+            text: "优先防御装，成为团队的坚实后盾",
+            nextScene: "scene7",
+            traits: {
+              tankiness: 8,
+              protection: 7,
+              teamwork: 6,
+              selflessness: 7
+            }
+          },
+          {
+            id: "d",
+            text: "针对性出装，根据敌方阵容调整",
+            nextScene: "scene7",
+            traits: {
+              adaptability: 8,
+              strategicThinking: 7,
+              gameKnowledge: 6,
+              counterBuilding: 7
+            }
+          }
+        ]
+      },
+      "scene7": {
+        number: 7,
+        title: "游戏节奏的掌控",
+        description: "你更喜欢什么样的游戏节奏？",
+        options: [
+          {
+            id: "a",
+            text: "快节奏，前期就建立优势",
+            nextScene: "scene8",
+            traits: {
+              earlyGame: 8,
+              aggression: 7,
+              mapPressure: 6,
+              snowballing: 7
+            }
+          },
+          {
+            id: "b",
+            text: "慢节奏，后期一锤定音",
+            nextScene: "scene8",
+            traits: {
+              lateGame: 8,
+              patience: 7,
+              scaling: 6,
+              teamfightExecution: 7
+            }
+          },
+          {
+            id: "c",
+            text: "灵活多变，根据局势调整节奏",
+            nextScene: "scene8",
+            traits: {
+              adaptability: 8,
+              decisionMaking: 7,
+              situationalAwareness: 6,
+              strategicThinking: 7
+            }
+          },
+          {
+            id: "d",
+            text: "稳定发育，避免不必要的风险",
+            nextScene: "scene8",
+            traits: {
+              patience: 8,
+              riskManagement: 7,
+              farmingEfficiency: 6,
+              consistency: 7
+            }
+          }
+        ]
+      },
+      "scene8": {
+        number: 8,
+        title: "视野控制的重要性",
+        description: "在游戏中，你如何看待视野控制？",
+        options: [
+          {
+            id: "a",
+            text: "非常重要，我会积极布置和清除视野",
+            nextScene: "scene9",
+            traits: {
+              visionControl: 9,
+              mapAwareness: 8,
+              strategicThinking: 7,
+              objectiveControl: 6
+            }
+          },
+          {
+            id: "b",
+            text: "比较重要，我会在关键位置放置视野",
+            nextScene: "scene9",
+            traits: {
+              visionControl: 7,
+              mapAwareness: 6,
+              situationalAwareness: 5,
+              objectiveControl: 5
+            }
+          },
+          {
+            id: "c",
+            text: "一般重要，主要依靠队友提供视野",
+            nextScene: "scene9",
+            traits: {
+              visionControl: 5,
+              teamwork: 6,
+              communication: 5,
+              situationalAwareness: 5
+            }
+          },
+          {
+            id: "d",
+            text: "不太重要，我更相信自己的操作",
+            nextScene: "scene9",
+            traits: {
+              visionControl: 3,
+              mechanicalSkill: 7,
+              individualPerformance: 6,
+              riskTaking: 5
+            }
+          }
+        ]
+      },
+      "scene9": {
+        number: 9,
+        title: "英雄池的深度",
+        description: "你更喜欢精通少数几个英雄，还是广泛了解多个英雄？",
+        options: [
+          {
+            id: "a",
+            text: "专注于1-2个英雄，达到精通水平",
+            nextScene: "scene10",
+            traits: {
+              specialization: 9,
+              mechanicalSkill: 8,
+              heroMastery: 9,
+              consistency: 7
+            }
+          },
+          {
+            id: "b",
+            text: "掌握3-5个英雄，应对不同阵容",
+            nextScene: "scene10",
+            traits: {
+              adaptability: 7,
+              heroPool: 7,
+              counterPicking: 6,
+              versatility: 6
+            }
+          },
+          {
+            id: "c",
+            text: "了解多个位置的英雄，灵活补位",
+            nextScene: "scene10",
+            traits: {
+              versatility: 8,
+              teamwork: 7,
+              adaptability: 6,
+              gameKnowledge: 7
+            }
+          },
+          {
+            id: "d",
+            text: "尝试所有新英雄，体验不同玩法",
+            nextScene: "scene10",
+            traits: {
+              versatility: 6,
+              adaptability: 5,
+              experimentation: 8,
+              creativity: 7
+            }
+          }
+        ]
+      },
+      "scene10": {
+        number: 10,
+        title: "游戏心态的调整",
+        description: "当游戏不顺利时，你会如何调整自己的心态？",
+        options: [
+          {
+            id: "a",
+            text: "保持积极，鼓励队友，寻找翻盘机会",
+            nextScene: "result",
+            traits: {
+              mentalToughness: 8,
+              teamwork: 7,
+              communication: 6,
+              leadership: 5
+            }
+          },
+          {
+            id: "b",
+            text: "专注于自己的游戏，尽量发挥最佳水平",
+            nextScene: "result",
+            traits: {
+              focus: 8,
+              individualPerformance: 7,
+              mentalToughness: 6,
+              consistency: 5
+            }
+          },
+          {
+            id: "c",
+            text: "分析失误原因，避免再次犯错",
+            nextScene: "result",
+            traits: {
+              improvement: 8,
+              selfAwareness: 7,
+              strategicThinking: 6,
+              learningAbility: 7
+            }
+          },
+          {
+            id: "d",
+            text: "接受失败，准备下一局游戏",
+            nextScene: "result",
+            traits: {
+              mentalToughness: 7,
+              acceptance: 8,
+              resilience: 6,
+              casual: 5
+            }
+          }
+        ]
+      }
+    };
+    
+    // 英雄数据 - 包含最新英雄
+    const heroes = [
+      // 对抗路英雄
+      {
+        id: "machao",
+        name: "马超",
+        type: "战士",
+        category: "对抗路",
+        image: "https://p11-doubao-search-sign.byteimg.com/labis/90420e4e1382db5e63d73b708032770c~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=3TFpGlnsq3KADKfV%2FQAGDN%2BSQLU%3D",
+        description: "马超是一位高机动性的战士英雄，以其出色的位移能力和爆发伤害著称。他能够在战场上快速穿梭，对敌人造成致命打击。",
+        traits: {
+          mechanicalSkill: 9,
+          mobility: 10,
+          burstDamage: 8,
+          skillExpression: 9,
+          aggression: 8,
+          riskTaking: 7,
+          individualPerformance: 9
+        }
+      },
+      {
+        id: "chengyaojin",
+        name: "程咬金",
+        type: "坦克 / 战士",
+        category: "对抗路",
+        image: "https://p26-doubao-search-sign.byteimg.com/labis/4a17c4a4193fa2fb824ef79b049fe9bb~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=3QJJgHwN0apN3LuwRofyFiRI1DY%3D",
+        description: "程咬金是一位坚韧的坦克英雄，以其强大的生存能力和带线能力著称。他能够在敌人中横冲直撞，为团队创造优势。",
+        traits: {
+          tankiness: 9,
+          sustainability: 10,
+          splitPushing: 8,
+          patience: 7,
+          decisionMaking: 6,
+          mapPressure: 7,
+          lateGame: 8
+        }
+      },
+      {
+        id: "yuange",
+        name: "元歌",
+        type: "刺客 / 战士",
+        category: "对抗路",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/e6c5c198ed914b01b1dd37eb4b5b2aba~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=hCxzkvL5R8AajD8NeF4p%2FYcrgN4%3D",
+        description: "元歌是一位高操作上限的刺客英雄，以其复杂的技能机制和强大的爆发能力著称。他能够通过傀儡进行多种战术操作。",
+        traits: {
+          mechanicalSkill: 10,
+          skillExpression: 10,
+          burstDamage: 9,
+          crowdControl: 8,
+          positioning: 9,
+          individualPerformance: 10,
+          riskTaking: 8
+        }
+      },
+      {
+        id: "xialuote",
+        name: "夏洛特",
+        type: "战士",
+        category: "对抗路",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/386b33d92c1d47ef9f3618931571097e~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=KjmrvdbzTuGl5J0b3xNwjv6DuuM%3D",
+        description: "夏洛特是一位全能的战士英雄，以其出色的对线能力和团战能力著称。她能够在各种情况下为团队提供稳定的输出和控制。",
+        traits: {
+          mechanicalSkill: 8,
+          sustainDamage: 9,
+          crowdControl: 7,
+          adaptability: 8,
+          positioning: 7,
+          decisionMaking: 6,
+          teamwork: 7
+        }
+      },
+      
+      // 发育路英雄
+      {
+        id: "aoyin",
+        name: "敖隐",
+        type: "射手",
+        category: "发育路",
+        image: "https://p11-doubao-search-sign.byteimg.com/labis/09fd1b1cc8f06dbf80b33fbe10650c87~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=LcdECamxRYih3MT9VPs4WfAHcwM%3D",
+        description: "敖隐是一位强大的射手英雄，以其出色的爆发能力和生存能力著称。他能够在关键时刻给予敌人致命一击。",
+        traits: {
+          burstDamage: 9,
+          positioning: 8,
+          mechanicalSkill: 7,
+          focus: 8,
+          lateGame: 9,
+          targetPriority: 8,
+          riskManagement: 7
+        }
+      },
+      {
+        id: "gongsunli",
+        name: "公孙离",
+        type: "射手",
+        category: "发育路",
+        image: "https://p3-doubao-search-sign.byteimg.com/labis/c25c0e6797416065e7acd0f54406be9c~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=mxW8M1z1A9XRUkOGK55LYUi1tZs%3D",
+        description: "公孙离是一位灵活的射手英雄，以其高机动性和操作上限著称。她能够通过位移技能在战场上灵活穿梭。",
+        traits: {
+          mechanicalSkill: 9,
+          mobility: 10,
+          positioning: 9,
+          skillExpression: 9,
+          focus: 8,
+          individualPerformance: 9,
+          riskTaking: 7
+        }
+      },
+      {
+        id: "yuanshe",
+        name: "元射",
+        type: "射手",
+        category: "发育路",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/c3faf92bb6024627baac31be7873f418~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=NBw0Mi7H0MoGyZvQlC17HmeXeII%3D",
+        description: "元射是一位强大的射手英雄，以其超远的射程和强大的持续输出能力著称。他能够在安全距离外对敌人造成大量伤害。",
+        traits: {
+          range: 10,
+          sustainDamage: 9,
+          positioning: 8,
+          patience: 7,
+          lateGame: 9,
+          focus: 8,
+          teamDependency: 7
+        }
+      },
+      {
+        id: "geya",
+        name: "戈娅",
+        type: "射手",
+        category: "发育路",
+        image: "https://p3-doubao-search-sign.byteimg.com/labis/a5286904e859bb1569623619310ee5f9~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=N%2FFh2xhL1Elf7Bc64%2BCE9YQZsfk%3D",
+        description: "戈娅是一位独特的射手英雄，以其高机动性和持续输出能力著称。她能够在移动中对敌人造成持续伤害。",
+        traits: {
+          mobility: 9,
+          sustainDamage: 8,
+          positioning: 8,
+          adaptability: 7,
+          focus: 7,
+          mechanicalSkill: 7,
+          teamDependency: 6
+        }
+      },
+      
+      // 中路英雄
+      {
+        id: "yuanliu_fashi",
+        name: "元流之子·法师",
+        type: "法师",
+        category: "中路",
+        image: "https://p26-doubao-search-sign.byteimg.com/labis/cd93a67fc6fee52beda3ea915d6e78bf~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=r2tw%2BKz0A%2B7nPlFmZ4BIQFwAebI%3D",
+        description: "元流之子是一位强大的控制型法师，以其出色的团队增益能力和控制能力著称。他能够为团队创造巨大优势。",
+        traits: {
+          crowdControl: 9,
+          utility: 8,
+          teamwork: 9,
+          mapAwareness: 8,
+          decisionMaking: 8,
+          strategicThinking: 9,
+          objectiveControl: 8
+        }
+      },
+      {
+        id: "change",
+        name: "嫦娥",
+        type: "法师 / 坦克",
+        category: "中路",
+        image: "https://p11-doubao-search-sign.byteimg.com/pgc-image/9bc71671347049a6b82c0c6760df56de~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=OEtZdkBeU961qEFgUkCc%2FrnGW2g%3D",
+        description: "嫦娥是一位独特的法坦英雄，以其强大的生存能力和持续输出能力著称。她能够在战场上吸收大量伤害的同时输出可观的伤害。",
+        traits: {
+          tankiness: 8,
+          sustainDamage: 8,
+          magicDamage: 9,
+          positioning: 7,
+          adaptability: 7,
+          earlyGame: 8,
+          teamfightValue: 7
+        }
+      },
+      {
+        id: "shenmengxi",
+        name: "沈梦溪",
+        type: "法师",
+        category: "中路",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/2eb7654f8a7f424fba8b0bef361c40dc~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=83h%2FzZfgwnFA2QfJsJqc8brfaEk%3D",
+        description: "沈梦溪是一位灵活的法师英雄，以其出色的消耗能力和支援能力著称。他能够通过全图大招为团队提供支援。",
+        traits: {
+          pokeDamage: 9,
+          mapAwareness: 8,
+          teamwork: 7,
+          positioning: 8,
+          decisionMaking: 7,
+          utility: 8,
+          strategicThinking: 7
+        }
+      },
+      {
+        id: "haiyue",
+        name: "海月",
+        type: "法师",
+        category: "中路",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-qvj2lq49k0/288e9ec43831422fbc80a6b78252daf0~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=pujkWuCsBtKQHGSR%2F%2B59FDU9EgU%3D",
+        description: "海月是一位强大的单体控制法师英雄，以其独特的大招机制著称。她能够将敌人拉入异空间进行一对一决斗。",
+        traits: {
+          crowdControl: 10,
+          burstDamage: 9,
+          positioning: 8,
+          decisionMaking: 9,
+          mapAwareness: 8,
+          individualPerformance: 8,
+          lateGame: 8
+        }
+      },
+      
+      // 打野英雄
+      {
+        id: "yuanci",
+        name: "元刺",
+        type: "刺客",
+        category: "打野",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/8a3f05a2b2034249bb247da292a62fc0~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=A1Zol0Dh5vibth%2B4H0E7suYmL%2FI%3D",
+        description: "元刺是一位高机动性的刺客英雄，以其出色的收割能力和位移能力著称。他能够在战场上快速穿梭，对敌人造成致命打击。",
+        traits: {
+          mobility: 10,
+          burstDamage: 9,
+          mechanicalSkill: 8,
+          mapPressure: 9,
+          decisionMaking: 8,
+          riskTaking: 8,
+          individualPerformance: 9
+        }
+      },
+      {
+        id: "jing",
+        name: "镜",
+        type: "刺客",
+        category: "打野",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/5d5b7559e10c4f45a2e3e64548955fda~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=7OrbAESziLtRs92wjtREO7SLdBE%3D",
+        description: "镜是一位高操作上限的刺客英雄，以其镜像机制和强大的爆发能力著称。她能够通过镜像进行复杂的操作，对敌人造成巨大伤害。",
+        traits: {
+          mechanicalSkill: 10,
+          skillExpression: 10,
+          burstDamage: 9,
+          mobility: 9,
+          positioning: 9,
+          decisionMaking: 8,
+          individualPerformance: 10
+        }
+      },
+      {
+        id: "peiqinhu",
+        name: "裴擒虎",
+        type: "刺客 / 战士",
+        category: "打野",
+        image: "https://p26-doubao-search-sign.byteimg.com/labis/617d6dce0794a006ca290de6b1bceaa9~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=fZjpNer5A34AFq4Bqnd%2FwLZeQhI%3D",
+        description: "裴擒虎是一位双形态打野英雄，以其强大的前期能力和入侵能力著称。他能够通过人形态和虎形态的切换，在野区建立优势。",
+        traits: {
+          earlyGame: 10,
+          aggression: 9,
+          mapPressure: 9,
+          decisionMaking: 8,
+          adaptability: 9,
+          teamwork: 8,
+          riskTaking: 9
+        }
+      },
+      {
+        id: "luna",
+        name: "露娜",
+        type: "法师 / 刺客",
+        category: "打野",
+        image: "https://p11-doubao-search-sign.byteimg.com/labis/e53dc3bda4436598ce9ebfab27176d8c~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=EhaLmUfZziMXqjT9bvtypWFlXtc%3D",
+        description: "露娜是一位高操作上限的法刺英雄，以其月下无限连机制著称。她能够通过技能的连接，在战场上持续作战。",
+        traits: {
+          mechanicalSkill: 10,
+          skillExpression: 10,
+          mobility: 9,
+          sustainDamage: 9,
+          positioning: 9,
+          decisionMaking: 8,
+          individualPerformance: 10
+        }
+      },
+      
+      // 游走英雄
+      {
+        id: "dayu",
+        name: "大禹",
+        type: "辅助",
+        category: "游走",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/d144bb2bf6de48d6b3eb6e9150a9e94f~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=J9mpkSbHu%2F6xI0YM30tQuZnD8vk%3D",
+        description: "大禹是一位强大的辅助英雄，以其出色的团队增益能力和控制能力著称。他能够为队友提供强大的支持，帮助团队取得胜利。",
+        traits: {
+          teamwork: 10,
+          utility: 9,
+          crowdControl: 8,
+          visionControl: 9,
+          mapAwareness: 8,
+          selflessness: 10,
+          decisionMaking: 8
+        }
+      },
+      {
+        id: "sangqi",
+        name: "桑启",
+        type: "辅助",
+        category: "游走",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/2eb7654f8a7f424fba8b0bef361c40dc~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=83h%2FzZfgwnFA2QfJsJqc8brfaEk%3D",
+        description: "桑启是一位独特的辅助英雄，以其强大的治疗能力和机动性著称。他能够在战场上为队友提供持续的治疗支持。",
+        traits: {
+          healing: 10,
+          mobility: 8,
+          teamwork: 9,
+          visionControl: 8,
+          selflessness: 9,
+          positioning: 7,
+          adaptability: 8
+        }
+      },
+      {
+        id: "caiwenji",
+        name: "蔡文姬",
+        type: "辅助",
+        category: "游走",
+        image: "https://p11-doubao-search-sign.byteimg.com/tos-cn-i-qvj2lq49k0/c1b6a17bfd0c485db3ad302dc9817433~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=hfsdg%2Fg70P7suZA%2FJfuUk723Ikc%3D",
+        description: "蔡文姬是一位可爱的辅助英雄，以其强大的治疗能力和控制能力著称。她能够在团战中为队友提供持续的生命恢复。",
+        traits: {
+          healing: 10,
+          crowdControl: 7,
+          teamwork: 10,
+          selflessness: 9,
+          protection: 8,
+          visionControl: 8,
+          positioning: 7
+        }
+      },
+      {
+        id: "zhangfei",
+        name: "张飞",
+        type: "坦克 / 辅助",
+        category: "游走",
+        image: "https://p11-doubao-search-sign.byteimg.com/labis/4759a5fddecfc860e0682ba68a2d5011~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=be%2FZ8MPXXV4PxJztKJhmeKNq03s%3D",
+        description: "张飞是一位强力的坦克辅助英雄，以其出色的保护能力和开团能力著称。他能够在团战中为队友提供坚实的后盾。",
+        traits: {
+          teamwork: 9,
+          protection: 10,
+          tankiness: 9,
+          crowdControl: 8,
+          initiation: 8,
+          selflessness: 9,
+          visionControl: 7
+        }
+      },
+      {
+        id: "sunwukong",
+        name: "孙悟空",
+        type: "战士 / 刺客",
+        category: "打野 / 对抗路",
+        image: "https://p3-doubao-search-sign.byteimg.com/pgc-image/15309755706343ad70895cc~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=NAc00PMSehcwNAeuC8Po8SWLOK8%3D",
+        description: "孙悟空是一位强力的战士英雄，以其高爆发伤害和生存能力著称。他能够迅速接近敌人并造成致命打击。",
+        traits: {
+          burstDamage: 9,
+          mechanicalSkill: 7,
+          mobility: 7,
+          tankiness: 6,
+          crowdControl: 6,
+          aggression: 8,
+          earlyGame: 7
+        }
+      },
+      {
+        id: "libai",
+        name: "李白",
+        type: "刺客 / 战士",
+        category: "打野",
+        image: "https://p26-doubao-search-sign.byteimg.com/labis/028f82345615df0449a9b414354ae75a~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=vdIkJir5C1f7efnr59OhYPPWOdA%3D",
+        description: "李白是一位高机动性的刺客英雄，以其流畅的技能组合和华丽的操作著称。他能够迅速进出战场，对敌方后排造成巨大威胁。",
+        traits: {
+          mechanicalSkill: 10,
+          skillExpression: 9,
+          mobility: 10,
+          burstDamage: 8,
+          aggression: 8,
+          riskTaking: 7,
+          individualPerformance: 9
+        }
+      },
+      {
+        id: "diaochan",
+        name: "貂蝉",
+        type: "法师",
+        category: "中路",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-qvj2lq49k0/0fd01ff039af4f8bbf2f3ba8e3535011~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611097&x-signature=bM%2BjmQowcQwjNu2aWlOoT6hAihw%3D",
+        description: "貂蝉是一位灵活的法师英雄，以其持续的伤害输出和华丽的位移能力著称。她在团战中能够造成大量的AOE伤害。",
+        traits: {
+          skillExpression: 9,
+          mobility: 8,
+          sustainDamage: 9,
+          positioning: 8,
+          crowdControl: 7,
+          mechanicalSkill: 8,
+          skillShotAccuracy: 7
+        }
+      },
+      {
+        id: "houyi",
+        name: "后羿",
+        type: "射手",
+        category: "发育路",
+        image: "https://p11-doubao-search-sign.byteimg.com/tos-cn-i-qvj2lq49k0/a309283cc2284f1fa7487c6c390c0ceb~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=Y07hoone0bTV4zZEr%2B12WOI%2FJBQ%3D",
+        description: "后羿是一位强大的射手英雄，以其持续的远程输出能力著称。他在后期能够对敌人造成致命的伤害。",
+        traits: {
+          positioning: 9,
+          lateGame: 10,
+          focus: 9,
+          sustainDamage: 9,
+          teamDependency: 7,
+          range: 9,
+          targetPriority: 8
+        }
+      },
+      // 新增英雄 - 补充更多最新英雄
+      {
+        id: "aili",
+        name: "艾琳",
+        type: "射手",
+        category: "发育路",
+        image: "https://p3-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/fbeb55ba838b4e28a464a2c4546c7042~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611139&x-signature=i5rFGqpk5v%2FMimEAWfmTam752D0%3D",
+        description: "艾琳是一位优雅的精灵射手，以其持续的法术伤害和灵活的位移能力著称。她能够在战场上翩翩起舞，对敌人造成持续伤害。",
+        traits: {
+          sustainDamage: 9,
+          mobility: 8,
+          positioning: 8,
+          focus: 8,
+          range: 9,
+          adaptability: 8,
+          lateGame: 9
+        }
+      },
+      {
+        id: "badanzhuo",
+        name: "巴丹卓",
+        type: "战士",
+        category: "对抗路",
+        image: "https://p26-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/3f480cbe750a424395c198afc8a43c0e~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=dvNGZV1ovWkUKvRMBp7puPOxpIA%3D",
+        description: "巴丹卓是一位强力的战士英雄，以其强大的生存能力和控制能力著称。他能够在战场上横冲直撞，为团队创造优势。",
+        traits: {
+          tankiness: 9,
+          crowdControl: 8,
+          sustainability: 9,
+          initiation: 8,
+          teamwork: 8,
+          decisionMaking: 7,
+          mapPressure: 8
+        }
+      },
+      {
+        id: "miliya",
+        name: "米利娅",
+        type: "法师",
+        category: "中路",
+        image: "https://p11-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/40a457cfdda44933a855760cd3d8aa4b~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1792611116&x-signature=xDxNKEl3hK6H6NfL8AwgL%2BoJ6rE%3D",
+        description: "米利娅是一位强大的法师英雄，以其出色的爆发伤害和控制能力著称。她能够在关键时刻给予敌人致命一击。",
+        traits: {
+          burstDamage: 10,
+          crowdControl: 9,
+          positioning: 8,
+          decisionMaking: 8,
+          mapAwareness: 7,
+          teamwork: 8,
+          lateGame: 9
+        }
+      }
+    ];
+    
+    // 用户数据
+    let userData = {
+      answers: [],
+      traits: {},
+      matches: [],
+      path: []
+    };
+    
+    // 当前场景
+    let currentScene = "start";
+    
+    // DOM 元素
+    const welcomeSection = document.getElementById('welcome-section');
+    const testSection = document.getElementById('test-section');
+    const resultSection = document.getElementById('result-section');
+    const startTestBtn = document.getElementById('start-test-btn');
+    const sceneCard = document.getElementById('scene-card');
+    const sceneNumber = document.getElementById('scene-number');
+    const sceneTitle = document.getElementById('scene-title');
+    const sceneDescription = document.getElementById('scene-description');
+    const optionsContainer = document.getElementById('options-container');
+    const progressValue = document.getElementById('progress-value');
+    const backBtn = document.getElementById('back-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const shareBtn = document.getElementById('share-btn');
+    const retakeTestBtn = document.getElementById('retake-test-btn');
+    const shareModal = document.getElementById('share-modal');
+    const closeShareModal = document.getElementById('close-share-modal');
+    const shareHeroName = document.getElementById('share-hero-name');
+    const shareLink = document.getElementById('share-link');
+    const copyLinkBtn = document.getElementById('copy-link-btn');
+    
+    // 初始化浮动词汇
+    function initFloatingWords() {
+      const container = document.getElementById('floating-words-container');
+      const words = ['操作', '意识', '团队', '输出', '控制', '视野', '节奏', '发育', '团战', '推塔', '击杀', '助攻', '生存', '爆发', '持续', '位移', '护盾', '治疗', '眩晕', '减速'];
+      
+      words.forEach(word => {
+        const wordElement = document.createElement('div');
+        wordElement.textContent = word;
+        wordElement.classList.add('floating-word');
+        
+        // 随机位置
+        wordElement.style.left = `${Math.random() * 100}vw`;
+        wordElement.style.top = `${Math.random() * 100}vh`;
+        
+        // 随机颜色
+        const colors = ['secondary', 'accent1', 'accent2'];
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        wordElement.classList.add(`text-${randomColor}`);
+        
+        // 随机动画延迟和持续时间
+        const delay = Math.random() * 10;
+        const duration = 15 + Math.random() * 10;
+        
+        wordElement.style.animation = `float ${duration}s ease-in-out ${delay}s infinite`;
+        
+        container.appendChild(wordElement);
+      });
+    }
+    
+    // 创建水波纹效果
+    function createRippleEffect(event) {
+      const button = event.currentTarget;
+      const circle = document.createElement('span');
+      const diameter = Math.max(button.clientWidth, button.clientHeight);
+      const radius = diameter / 2;
+      
+      circle.style.width = circle.style.height = `${diameter}px`;
+      circle.style.left = `${event.clientX - button.getBoundingClientRect().left - radius}px`;
+      circle.style.top = `${event.clientY - button.getBoundingClientRect().top - radius}px`;
+      circle.classList.add('ripple');
+      
+      const ripple = button.getElementsByClassName('ripple')[0];
+      if (ripple) {
+        ripple.remove();
+      }
+      
+      button.appendChild(circle);
+    }
+    
+    // 开始测试
+    function startTest() {
+      // 重置用户数据
+      userData = {
+        answers: [],
+        traits: {},
+        matches: [],
+        path: []
+      };
+      currentScene = "start";
+      
+      // 隐藏欢迎页，显示测试页
+      gsap.timeline()
+        .to(welcomeSection, { 
+          opacity: 0, 
+          y: -50, 
+          duration: 0.5,
+          onComplete: () => {
+            welcomeSection.classList.add('hidden');
+            testSection.classList.remove('hidden');
+            
+            // 显示测试页时添加动画
+            gsap.fromTo(testSection, 
+              { opacity: 0, y: 50 }, 
+              { opacity: 1, y: 0, duration: 0.5 }
+            );
+          }
+        });
+      
+      // 加载第一个场景
+      loadScene(currentScene);
+    }
+    
+    // 加载场景
+    function loadScene(sceneId) {
+      const scene = scenes[sceneId];
+      
+      // 更新场景信息
+      sceneNumber.textContent = `场景 ${scene.number}/10`;
+      sceneTitle.textContent = scene.title;
+      sceneDescription.textContent = scene.description;
+      
+      // 清空选项容器
+      optionsContainer.innerHTML = '';
+      
+      // 添加选项
+      scene.options.forEach(option => {
+        const optionElement = document.createElement('div');
+        optionElement.className = 'option-card';
+        optionElement.dataset.optionId = option.id;
+        
+        // 如果用户之前回答过这个场景，标记选中的选项
+        const previousAnswer = userData.answers.find(a => a.sceneId === sceneId);
+        if (previousAnswer && previousAnswer.optionId === option.id) {
+          optionElement.classList.add('border-secondary', 'bg-primary/40');
+        }
+        
+        optionElement.innerHTML = `
+          <div class="flex items-center">
+            <div class="w-8 h-8 rounded-full bg-secondary bg-opacity-20 flex items-center justify-center mr-3 flex-shrink-0 border border-secondary/30">
+              <span class="font-bold text-secondary">${option.id.toUpperCase().charAt(0)}</span>
+            </div>
+            <p class="text-text">${option.text}</p>
+          </div>
+        `;
+        
+        // 添加点击事件
+        optionElement.addEventListener('click', () => selectOption(option));
+        
+        optionsContainer.appendChild(optionElement);
+      });
+      
+      // 更新进度条
+      const totalScenes = Object.keys(scenes).length - 1; // 减去result场景
+      const progress = (scene.number / totalScenes) * 100;
+      progressValue.style.width = `${progress}%`;
+      
+      // 更新导航按钮
+      backBtn.classList.toggle('hidden', userData.path.length === 0);
+      nextBtn.classList.toggle('hidden', !userData.answers.find(a => a.sceneId === sceneId));
+      
+      // 添加卡片动画
+      gsap.fromTo(sceneCard, 
+        { opacity: 0, y: 20 }, 
+        { opacity: 1, y: 0, duration: 0.5 }
+      );
+    }
+    
+    // 选择选项
+    function selectOption(option) {
+      // 移除所有选项的选中状态
+      document.querySelectorAll('.option-card').forEach(el => {
+        el.classList.remove('border-secondary', 'bg-primary/40');
+      });
+      
+      // 添加当前选项的选中状态
+      const selectedOptionElement = document.querySelector(`.option-card[data-option-id="${option.id}"]`);
+      selectedOptionElement.classList.add('border-secondary', 'bg-primary/40');
+      
+      // 保存用户的回答
+      const sceneId = currentScene;
+      const existingAnswerIndex = userData.answers.findIndex(a => a.sceneId === sceneId);
+      
+      if (existingAnswerIndex >= 0) {
+        // 更新现有回答
+        userData.answers[existingAnswerIndex] = {
+          sceneId: sceneId,
+          optionId: option.id,
+          traits: option.traits
+        };
+      } else {
+        // 添加新回答
+        userData.answers.push({
+          sceneId: sceneId,
+          optionId: option.id,
+          traits: option.traits
+        });
+        
+        // 更新用户路径
+        userData.path.push({
+          sceneId: sceneId,
+          nextScene: option.nextScene
+        });
+      }
+      
+      // 更新用户特质
+      updateUserTraits(option.traits);
+      
+      // 显示下一场景按钮
+      nextBtn.classList.remove('hidden');
+      
+      // 添加选项选择动画
+      gsap.fromTo(selectedOptionElement, 
+        { scale: 0.95 }, 
+        { scale: 1, duration: 0.3 }
+      );
+    }
+    
+    // 更新用户特质
+    function updateUserTraits(traits) {
+      Object.keys(traits).forEach(trait => {
+        if (!userData.traits[trait]) {
+          userData.traits[trait] = 0;
+        }
+        userData.traits[trait] += traits[trait];
+      });
+    }
+    
+    // 下一场景
+    function nextScene() {
+      const currentSceneData = scenes[currentScene];
+      const userAnswer = userData.answers.find(a => a.sceneId === currentScene);
+      
+      if (userAnswer && userAnswer.optionId) {
+        const selectedOption = currentSceneData.options.find(o => o.id === userAnswer.optionId);
+        
+        if (selectedOption.nextScene === "result") {
+          // 计算匹配结果
+          calculateMatches();
+          // 显示结果页
+          showResults();
+        } else {
+          // 进入下一个场景
+          currentScene = selectedOption.nextScene;
+          loadScene(currentScene);
+        }
+      }
+    }
+    
+    // 上一场景
+    function prevScene() {
+      if (userData.path.length > 0) {
+        // 获取上一个场景
+        const lastPath = userData.path.pop();
+        
+        // 如果还有更多路径，设置当前场景为上一个场景的前一个场景
+        if (userData.path.length > 0) {
+          currentScene = userData.path[userData.path.length - 1].sceneId;
+        } else {
+          currentScene = "start";
+        }
+        
+        // 加载上一个场景
+        loadScene(currentScene);
+      }
+    }
+    
+    // 计算匹配结果
+    function calculateMatches() {
+      // 标准化用户特质得分
+      const userTraitValues = Object.values(userData.traits);
+      const maxUserTrait = userTraitValues.length > 0 ? Math.max(...userTraitValues) : 1;
+      
+      const normalizedUserTraits = {};
+      Object.keys(userData.traits).forEach(trait => {
+        normalizedUserTraits[trait] = (userData.traits[trait] / maxUserTrait) * 10;
+      });
+      
+      // 计算与每个英雄的相似度
+      heroes.forEach(hero => {
+        const similarity = calculateSimilarity(normalizedUserTraits, hero.traits);
+        
+        userData.matches.push({
+          hero: hero,
+          similarity: similarity
+        });
+      });
+      
+      // 按相似度排序
+      userData.matches.sort((a, b) => b.similarity - a.similarity);
+      
+      // 更新用户特质为标准化后的值
+      userData.traits = normalizedUserTraits;
+    }
+    
+    // 计算余弦相似度
+    function calculateSimilarity(userTraits, heroTraits) {
+      // 获取所有特质维度
+      const allTraits = new Set([...Object.keys(userTraits), ...Object.keys(heroTraits)]);
+      
+      // 计算点积
+      let dotProduct = 0;
+      allTraits.forEach(trait => {
+        const userValue = userTraits[trait] || 0;
+        const heroValue = heroTraits[trait] || 0;
+        dotProduct += userValue * heroValue;
+      });
+      
+      // 计算用户特质向量的模长
+      let userMagnitude = 0;
+      allTraits.forEach(trait => {
+        const value = userTraits[trait] || 0;
+        userMagnitude += Math.pow(value, 2);
+      });
+      userMagnitude = Math.sqrt(userMagnitude);
+      
+      // 计算英雄特质向量的模长
+      let heroMagnitude = 0;
+      allTraits.forEach(trait => {
+        const value = heroTraits[trait] || 0;
+        heroMagnitude += Math.pow(value, 2);
+      });
+      heroMagnitude = Math.sqrt(heroMagnitude);
+      
+      // 计算余弦相似度
+      if (userMagnitude === 0 || heroMagnitude === 0) {
+        return 0;
+      }
+      return dotProduct / (userMagnitude * heroMagnitude);
+    }
+    
+    // 显示结果
+    function showResults() {
+      // 隐藏测试页，显示结果页
+      gsap.timeline()
+        .to(testSection, { 
+          opacity: 0, 
+          y: -50, 
+          duration: 0.5,
+          onComplete: () => {
+            testSection.classList.add('hidden');
+            resultSection.classList.remove('hidden');
+            
+            // 显示结果页时添加动画
+            gsap.fromTo(resultSection, 
+              { opacity: 0, y: 50 }, 
+              { opacity: 1, y: 0, duration: 0.5 }
+            );
+          }
+        });
+      
+      // 显示主要匹配结果
+      const mainMatch = userData.matches[0];
+      displayMainResult(mainMatch);
+      
+      // 显示游戏风格分析
+      createStyleChart(userData.traits, mainMatch.hero.traits, mainMatch.hero.name);
+      
+      // 显示其他匹配结果
+      displayOtherMatches(userData.matches.slice(1, 4));
+      
+      // 更新分享模态框
+      shareHeroName.textContent = mainMatch.hero.name;
+      shareLink.value = `${window.location.href.split('?')[0]}?result=${mainMatch.hero.id}`;
+    }
+    
+    // 显示主要匹配结果
+    function displayMainResult(match) {
+      const hero = match.hero;
+      const similarityPercentage = Math.round(match.similarity * 100);
+      
+      // 更新英雄信息
+      document.getElementById('hero-image').src = hero.image;
+      document.getElementById('hero-name').textContent = hero.name;
+      document.getElementById('hero-type').textContent = `${hero.type} · ${hero.category}`;
+      document.getElementById('hero-description').textContent = hero.description;
+      document.getElementById('match-percentage').textContent = similarityPercentage;
+      
+      // 显示特质标签
+      const traitsContainer = document.querySelector('#main-result .flex.flex-wrap');
+      traitsContainer.innerHTML = '';
+      
+      // 获取前5个最高的特质
+      const sortedTraits = Object.entries(hero.traits)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+      
+      sortedTraits.forEach(([trait, value]) => {
+        const traitElement = document.createElement('span');
+        traitElement.className = 'px-3 py-1 bg-secondary bg-opacity-20 text-secondary rounded-full text-sm border border-secondary/30 capitalize';
+        
+        // 转换特质名称为中文
+        const traitNames = {
+          mechanicalSkill: "操作技巧",
+          skillExpression: "技能表现",
+          mobility: "机动性",
+          burstDamage: "爆发伤害",
+          sustainDamage: "持续伤害",
+          positioning: "位置感",
+          crowdControl: "控制能力",
+          tankiness: "坦度",
+          healing: "治疗能力",
+          protection: "保护能力",
+          visionControl: "视野控制",
+          mapAwareness: "地图意识",
+          decisionMaking: "决策能力",
+          teamwork: "团队合作",
+          leadership: "领导力",
+          aggression: "进攻性",
+          patience: "耐心",
+          riskTaking: "风险承担",
+          focus: "专注度",
+          adaptability: "适应性",
+          individualPerformance: "个人表现",
+          selflessness: "无私",
+          strategicThinking: "战略思维",
+          objectiveControl: "目标控制",
+          mapPressure: "地图压力",
+          lateGame: "后期能力",
+          earlyGame: "前期能力",
+          carryPotential: "Carry潜力",
+          utility: "实用性",
+          range: "攻击范围",
+          targetPriority: "目标优先级",
+          skillShotAccuracy: "技能命中率",
+          initiation: "开团能力",
+          dedication: "专注",
+          improvement: "提升",
+          versatility: "多样性",
+          creativity: "创造力",
+          casual: "休闲",
+          competitive: "竞争性",
+          communication: "沟通能力",
+          social: "社交性",
+          farmingEfficiency: "刷经济效率",
+          defense: "防御能力",
+         大局观: "大局观",
+          resourceManagement: "资源管理",
+          reactionTime: "反应时间",
+          lateGameFocus: "后期专注",
+          objectiveThinking: "目标思考",
+          situationalAwareness: "局势意识"
+        };
+        
+        traitElement.textContent = traitNames[trait] || trait;
+        traitsContainer.appendChild(traitElement);
+      });
+    }
+    
+    // 显示英雄技能
+    function displayHeroSkills(hero) {
+      const container = document.getElementById('skills-container');
+      container.innerHTML = '';
+      
+      // 检查英雄是否有技能数据
+      if (hero.skills && hero.skills.length > 0) {
+        hero.skills.forEach((skill, index) => {
+          const skillElement = document.createElement('div');
+          skillElement.className = 'bg-primary/20 border border-secondary/30 rounded-lg p-4 mb-3';
+          skillElement.innerHTML = `
+            <h4 class="text-lg font-bold text-secondary mb-2">${skill.name}</h4>
+            <p class="text-textLight">${skill.description}</p>
+          `;
+          
+          container.appendChild(skillElement);
+        });
+      } else {
+        // 如果没有技能数据，显示默认内容
+        container.innerHTML = `
+          <div class="bg-primary/20 border border-secondary/30 rounded-lg p-4">
+            <h4 class="text-lg font-bold text-secondary mb-2">技能信息</h4>
+            <p class="text-textLight">点击下方按钮查看完整的${hero.name}技能介绍和玩法攻略。</p>
+            <button class="mt-3 bg-secondary text-primary px-4 py-2 rounded-lg hover:bg-opacity-90 transition-all">
+              查看技能详情
+            </button>
+          </div>
+        `;
+      }
+      
+      // 添加游戏风格描述
+      const styleElement = document.createElement('div');
+      styleElement.className = 'bg-primary/20 border border-secondary/30 rounded-lg p-4 mt-3';
+      styleElement.innerHTML = `
+        <h4 class="text-lg font-bold text-secondary mb-2">游戏风格</h4>
+        <p class="text-textLight">${getHeroPlaystyle(hero)}</p>
+      `;
+      
+      container.appendChild(styleElement);
+    }
+    
+    // 获取英雄游戏风格描述
+    function getHeroPlaystyle(hero) {
+      const playstyles = {
+        machao: "马超是一位需要高操作的战士英雄，适合喜欢灵活机动、快速支援的玩家。他的技能机制要求玩家具备良好的节奏感和位置感。",
+        chengyaojin: "程咬金是一位坚韧的坦克英雄，适合喜欢带线牵制、打乱敌方节奏的玩家。他的生存能力极强，能够在敌方阵营中横冲直撞。",
+        yuange: "元歌是一位高上限的刺客英雄，适合喜欢秀操作、出其不意的玩家。他的傀儡机制为游戏提供了多种战术选择。",
+        xialuote: "夏洛特是一位全能的战士英雄，适合喜欢稳定输出、持续作战的玩家。她的技能组合能够在各种情况下发挥作用。",
+        aoyin: "敖隐是一位强大的射手英雄，适合喜欢爆发输出、精准定位的玩家。他能够在关键时刻给予敌人致命一击。",
+        gongsunli: "公孙离是一位灵活的射手英雄，适合喜欢秀操作、灵活走位的玩家。她的位移技能让她能够在战场上翩翩起舞。",
+        yuanshe: "元射是一位后期强力的射手英雄，适合喜欢远程输出、持续压制的玩家。他的超远射程让敌人难以接近。",
+        geya: "戈娅是一位独特的射手英雄，适合喜欢移动输出、灵活作战的玩家。她能够在移动中对敌人造成持续伤害。",
+        yuanliu_fashi: "元流之子·法师是一位强大的控制型法师，适合喜欢团队作战、掌控节奏的玩家。他的技能能够为团队创造巨大优势。",
+        change: "嫦娥是一位独特的法坦英雄，适合喜欢持续作战、生存能力强的玩家。她能够在战场上吸收大量伤害的同时输出可观的伤害。",
+        shenmengxi: "沈梦溪是一位灵活的法师英雄，适合喜欢消耗敌人、支援队友的玩家。他的全图大招能够为团队提供及时的支援。",
+        haiyue: "海月是一位强大的单体控制法师，适合喜欢一对一决斗、精准控制的玩家。她能够将敌人拉入异空间进行单挑。",
+        yuanci: "元刺是一位高机动性的刺客英雄，适合喜欢快速突袭、收割敌人的玩家。他能够在战场上快速穿梭，对敌人造成致命打击。",
+        jing: "镜是一位高操作上限的刺客英雄，适合喜欢秀操作、复杂连招的玩家。她的镜像机制为游戏提供了无限可能。",
+        peiqinhu: "裴擒虎是一位双形态打野英雄，适合喜欢前期节奏、入侵野区的玩家。他能够通过形态切换在野区建立优势。",
+        luna: "露娜是一位高操作上限的法刺英雄，适合喜欢月下无限连、持续作战的玩家。她的技能连接能够在战场上创造奇迹。",
+        dayu: "大禹是一位强大的辅助英雄，适合喜欢团队增益、控制视野的玩家。他能够为队友提供强大的支持，帮助团队取得胜利。",
+        sangqi: "桑启是一位独特的辅助英雄，适合喜欢治疗队友、灵活机动的玩家。他能够在战场上为队友提供持续的治疗支持。",
+        caiwenji: "蔡文姬是一位可爱的辅助英雄，适合喜欢保护队友、持续治疗的玩家。她的技能能够在团战中为队友提供强大的生存保障。",
+        zhangfei: "张飞是一位强力的坦克辅助英雄，适合喜欢保护C位、开团先手的玩家。他能够在团战中为队友提供坚实的后盾。",
+        sunwukong: "孙悟空是一位强力的战士英雄，适合喜欢爆发输出、快速击杀的玩家。他能够迅速接近敌人并造成致命打击。",
+        libai: "李白是一位高机动性的刺客英雄，适合喜欢华丽操作、灵活进出战场的玩家。他的技能组合让他能够在敌阵中七进七出。",
+        diaochan: "貂蝉是一位灵活的法师英雄，适合喜欢持续输出、华丽位移的玩家。她在团战中能够造成大量的AOE伤害。",
+        houyi: "后羿是一位强大的射手英雄，适合喜欢持续输出、后期carry的玩家。他在后期能够对敌人造成致命的伤害。",
+        aili: "艾琳是一位优雅的精灵射手，适合喜欢持续输出、灵活走位的玩家。她的法术伤害机制让她在射手中独树一帜。",
+        badanzhuo: "巴丹卓是一位强力的战士英雄，适合喜欢正面作战、控制敌人的玩家。他的生存能力和控制能力让他成为团队的坚实后盾。",
+        miliya: "米利娅是一位强大的法师英雄，适合喜欢爆发输出、控制敌人的玩家。她能够在关键时刻给予敌人致命一击。"
+      };
+      
+      return playstyles[hero.id] || "这位英雄的游戏风格独特，需要玩家根据战场情况灵活应对，发挥其最大潜力。";
+    }
+    
+    // 创建游戏风格分析图表
+    function createStyleChart(userTraits, heroTraits, heroName) {
+      const ctx = document.getElementById('style-chart').getContext('2d');
+      
+      // 获取所有特质维度
+      const allTraits = new Set([...Object.keys(userTraits), ...Object.keys(heroTraits)]);
+      
+      // 选择最重要的8个特质进行展示
+      const importantTraits = [
+        'mechanicalSkill', 'teamwork', 'mapAwareness', 'positioning', 
+        'decisionMaking', 'aggression', 'patience', 'lateGame'
+      ];
+      
+      const filteredTraits = Array.from(allTraits).filter(trait => importantTraits.includes(trait)).slice(0, 8);
+      
+      const traitLabels = filteredTraits.map(trait => {
+        // 转换特质名称为中文
+        const traitNames = {
+          mechanicalSkill: "操作技巧",
+          skillExpression: "技能表现",
+          mobility: "机动性",
+          burstDamage: "爆发伤害",
+          sustainDamage: "持续伤害",
+          positioning: "位置感",
+          crowdControl: "控制能力",
+          tankiness: "坦度",
+          healing: "治疗能力",
+          protection: "保护能力",
+          visionControl: "视野控制",
+          mapAwareness: "地图意识",
+          decisionMaking: "决策能力",
+          teamwork: "团队合作",
+          leadership: "领导力",
+          aggression: "进攻性",
+          patience: "耐心",
+          riskTaking: "风险承担",
+          focus: "专注度",
+          adaptability: "适应性",
+          individualPerformance: "个人表现",
+          selflessness: "无私",
+          strategicThinking: "战略思维",
+          objectiveControl: "目标控制",
+          mapPressure: "地图压力",
+          lateGame: "后期能力",
+          earlyGame: "前期能力",
+          carryPotential: "Carry潜力"
+        };
+        
+        return traitNames[trait] || trait;
+      });
+      
+      // 准备数据
+      const userData = filteredTraits.map(trait => userTraits[trait] || 0);
+      const heroData = filteredTraits.map(trait => heroTraits[trait] || 0);
+      
+      // 创建雷达图
+      new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels: traitLabels,
+          datasets: [
+            {
+              label: '你的风格',
+              data: userData,
+              backgroundColor: 'rgba(251, 191, 36, 0.2)',
+              borderColor: 'rgba(251, 191, 36, 1)',
+              pointBackgroundColor: 'rgba(251, 191, 36, 1)',
+              pointBorderColor: '#fff',
+              pointHoverBackgroundColor: '#fff',
+              pointHoverBorderColor: 'rgba(251, 191, 36, 1)'
+            },
+            {
+              label: heroName + '的风格',
+              data: heroData,
+              backgroundColor: 'rgba(22, 163, 74, 0.2)',
+              borderColor: 'rgba(22, 163, 74, 1)',
+              pointBackgroundColor: 'rgba(22, 163, 74, 1)',
+              pointBorderColor: '#fff',
+              pointHoverBackgroundColor: '#fff',
+              pointHoverBorderColor: 'rgba(22, 163, 74, 1)'
+            }
+          ]
+        },
+        options: {
+          elements: {
+            line: {
+              borderWidth: 3
+            }
+          },
+          scales: {
+            r: {
+              angleLines: {
+                color: 'rgba(255, 255, 255, 0.1)'
+              },
+              grid: {
+                color: 'rgba(255, 255, 255, 0.1)'
+              },
+              pointLabels: {
+                color: '#f8fafc'
+              },
+              ticks: {
+                color: '#94a3b8',
+                backdropColor: 'transparent'
+              },
+              suggestedMin: 0,
+              suggestedMax: 10
+            }
+          },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#f8fafc'
+              }
+            }
+          },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+      
+      // 添加游戏风格分析
+      const analysisElement = document.getElementById('style-analysis');
+      
+      // 找出用户最高的三个特质
+      const topUserTraits = Object.entries(userTraits)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([trait]) => trait);
+      
+      // 生成分析文本
+      let analysisText = `<p class="mb-4">根据你的选择，我们发现你在游戏中注重`;
+      
+      const traitNames = {
+        mechanicalSkill: "操作技巧",
+        skillExpression: "技能表现",
+        mobility: "机动性",
+        burstDamage: "爆发伤害",
+        sustainDamage: "持续伤害",
+        positioning: "位置感",
+        crowdControl: "控制能力",
+        tankiness: "坦度",
+        healing: "治疗能力",
+        protection: "保护能力",
+        visionControl: "视野控制",
+        mapAwareness: "地图意识",
+        decisionMaking: "决策能力",
+        teamwork: "团队合作",
+        leadership: "领导力",
+        aggression: "进攻性",
+        patience: "耐心",
+        riskTaking: "风险承担",
+        focus: "专注度",
+        adaptability: "适应性",
+        individualPerformance: "个人表现",
+        selflessness: "无私",
+        strategicThinking: "战略思维",
+        objectiveControl: "目标控制",
+        mapPressure: "地图压力",
+        lateGame: "后期能力",
+        earlyGame: "前期能力",
+        carryPotential: "Carry潜力"
+      };
+      
+      analysisText += topUserTraits.map(trait => traitNames[trait] || trait).join("、");
+      analysisText += `，这使得你与${heroName}的游戏风格高度匹配。</p>`;
+      
+      // 根据最高特质给出建议
+      if (topUserTraits.includes('teamwork') || topUserTraits.includes('protection') || topUserTraits.includes('selflessness')) {
+        analysisText += `<p class="mb-4">作为团队型玩家，你擅长与队友配合，为团队创造优势。在游戏中，你更注重团队的胜利而非个人的数据。</p>`;
+      } else if (topUserTraits.includes('mechanicalSkill') || topUserTraits.includes('skillExpression') || topUserTraits.includes('individualPerformance')) {
+        analysisText += `<p class="mb-4">作为操作型玩家，你擅长展现个人技巧，通过精彩的操作来影响游戏走向。在游戏中，你喜欢挑战高难度的英雄和操作。</p>`;
+      } else if (topUserTraits.includes('strategicThinking') || topUserTraits.includes('decisionMaking') || topUserTraits.includes('mapAwareness')) {
+        analysisText += `<p class="mb-4">作为策略型玩家，你擅长分析局势，做出正确的决策。在游戏中，你更注重整体的战略布局而非局部的战斗。</p>`;
+      }
+      
+      analysisText += `<p>继续发挥你的优势，同时尝试提升其他方面的能力，你将成为更全面的玩家。</p>`;
+      
+      analysisElement.innerHTML = analysisText;
+    }
+    
+    // 显示其他匹配结果
+    function displayOtherMatches(matches) {
+      const container = document.getElementById('other-matches');
+      container.innerHTML = '';
+      
+      matches.forEach(match => {
+        const hero = match.hero;
+        const similarityPercentage = Math.round(match.similarity * 100);
+        
+        const matchElement = document.createElement('div');
+        matchElement.className = 'hero-card';
+        matchElement.innerHTML = `
+          <div class="flex items-center">
+            <div class="w-16 h-16 rounded-full overflow-hidden border-2 border-secondary flex-shrink-0">
+              <img src="${hero.image}" alt="${hero.name}" class="w-full h-full object-cover">
+            </div>
+            <div class="ml-4 flex-1">
+              <h4 class="font-bold text-white">${hero.name}</h4>
+              <p class="text-sm text-textLight">${hero.type}</p>
+              <div class="mt-1 text-xs bg-secondary bg-opacity-20 text-secondary rounded-full px-2 py-0.5 inline-block border border-secondary/30">
+                ${similarityPercentage}% 匹配度
+              </div>
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(matchElement);
+      });
+    }
+    
+    // 显示分享模态框
+    function showShareModal() {
+      shareModal.classList.remove('hidden');
+      gsap.fromTo(shareModal.querySelector('div:not(.absolute)'), 
+        { scale: 0.8, opacity: 0 }, 
+        { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.7)' }
+      );
+    }
+    
+    // 隐藏分享模态框
+    function hideShareModal() {
+      gsap.to(shareModal.querySelector('div:not(.absolute)'), 
+        { 
+          scale: 0.8, 
+          opacity: 0, 
+          duration: 0.3,
+          onComplete: () => {
+            shareModal.classList.add('hidden');
+          }
+        }
+      );
+    }
+    
+    // 复制分享链接
+    function copyShareLink() {
+      shareLink.select();
+      document.execCommand('copy');
+      
+      // 显示复制成功提示
+      const originalText = copyLinkBtn.textContent;
+      copyLinkBtn.textContent = '已复制';
+      copyLinkBtn.classList.add('bg-accent2');
+      
+      setTimeout(() => {
+        copyLinkBtn.textContent = originalText;
+        copyLinkBtn.classList.remove('bg-accent2');
+      }, 2000);
+    }
+    
+    // 重新测试
+    function retakeTest() {
+      // 隐藏结果页，显示欢迎页
+      gsap.timeline()
+        .to(resultSection, { 
+          opacity: 0, 
+          y: -50, 
+          duration: 0.5,
+          onComplete: () => {
+            resultSection.classList.add('hidden');
+            welcomeSection.classList.remove('hidden');
+            
+            // 显示欢迎页时添加动画
+            gsap.fromTo(welcomeSection, 
+              { opacity: 0, y: 50 }, 
+              { opacity: 1, y: 0, duration: 0.5 }
+            );
+          }
+        });
+    }
+    
+    // 检查URL参数，是否直接显示结果
+    function checkUrlParams() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const resultId = urlParams.get('result');
+      
+      if (resultId) {
+        const hero = heroes.find(h => h.id === resultId);
+        if (hero) {
+          // 模拟用户数据
+          userData = {
+            answers: [],
+            traits: hero.traits,
+            matches: [{
+              hero: hero,
+              similarity: 0.95
+            }],
+            path: []
+          };
+          
+          // 隐藏欢迎页，显示结果页
+          welcomeSection.classList.add('hidden');
+          resultSection.classList.remove('hidden');
+          
+          // 显示结果
+          displayMainResult(userData.matches[0]);
+          displayHeroSkills(hero);
+          createStyleChart(userData.traits, hero.traits, hero.name);
+          displayOtherMatches([]);
+          
+          // 更新分享模态框
+          shareHeroName.textContent = hero.name;
+          shareLink.value = `${window.location.href.split('?')[0]}?result=${hero.id}`;
+        }
+      }
+    }
+    
+    // 事件监听
+    document.addEventListener('DOMContentLoaded', () => {
+      // 初始化浮动词汇
+      initFloatingWords();
+      
+      // 检查URL参数
+      checkUrlParams();
+      
+      // 开始测试按钮
+      startTestBtn.addEventListener('click', (e) => {
+        createRippleEffect(e);
+        setTimeout(startTest, 300);
+      });
+      
+      // 下一场景按钮
+      nextBtn.addEventListener('click', (e) => {
+        createRippleEffect(e);
+        setTimeout(nextScene, 300);
+      });
+      
+      // 上一场景按钮
+      backBtn.addEventListener('click', (e) => {
+        createRippleEffect(e);
+        setTimeout(prevScene, 300);
+      });
+      
+      // 分享按钮
+      shareBtn.addEventListener('click', (e) => {
+        createRippleEffect(e);
+        setTimeout(showShareModal, 300);
+      });
+      
+      // 关闭分享模态框
+      closeShareModal.addEventListener('click', hideShareModal);
+      
+      // 点击模态框背景关闭
+      shareModal.addEventListener('click', (e) => {
+        if (e.target === shareModal) {
+          hideShareModal();
+        }
+      });
+      
+      // 复制链接按钮
+      copyLinkBtn.addEventListener('click', copyShareLink);
+      
+      // 重新测试按钮
+      retakeTestBtn.addEventListener('click', (e) => {
+        createRippleEffect(e);
+        setTimeout(retakeTest, 300);
+      });
+    });
+  </script>
+</body>
+</html>
